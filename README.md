@@ -1,2 +1,35 @@
-# Simulated-Annealing-Placement
-Simulated Annealing cell placement tool for Structured ASIC fabrics that minimizes wire length (HPWL) under site-type and pin constraints.
+
+# Structured ASIC Placement Tool
+## Team
+- Joudy El-Gayar
+- Seif-Eldin Elwan  
+- Yahia Kilany
+
+**Course:** CSCE330401 - Digital Design II (DD2)
+
+---
+
+
+## Overview
+This project implements a **Simulated Annealing (SA)** placement tool for a Structured ASIC grid.  
+The goal is to minimize total wire length using **HPWL (Half-Perimeter Wire Length)**.
+
+---
+
+## Features
+- Parses custom netlist format
+- Handles fixed pins and movable cells
+- Respects site-type constraints (T0–T3)
+- Simulated Annealing optimization
+- Outputs final placement grid
+
+---
+
+## Input
+Text file containing:
+- Grid size and number of cells/nets
+- Fixed pin locations
+- Cell types
+- Net connections
+
+---
