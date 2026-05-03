@@ -3,9 +3,9 @@ import math
 import time
 
 class State:
-    def __init__(self, data=None, num_cells=100, num_nets=50, nets=[]):
+    def __init__(self, placement=None, num_cells=100, num_nets=50, nets=[]):
         self.nets = nets
-        self.placement = data
+        self.placement = placement
         self.num_cells = num_cells
         self.num_nets = num_nets
 
@@ -20,8 +20,12 @@ class State:
         return s_next
 
     def HPWL(self):
-        # TODO: Implement HPWL function
-        return 0
+        total = 0
+        for net in self.nets.values():
+            xs = [self.placement[c][0] for c in net]
+            ys = [self.placement[c][1] for c in net]
+            total += (max(xs) - min(xs)) + (max(ys) - min(ys))
+        return total
 
 
 def acceptance_probability(HPWL, HPWL_next, T):
