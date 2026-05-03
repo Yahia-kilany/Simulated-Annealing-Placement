@@ -3,21 +3,25 @@ import math
 import time
 
 class State:
-    def __init__(self, data=None):
-        #initial data
-        self.data = data
+    def __init__(self, data=None, num_cells=100, num_nets=50, nets=[]):
+        self.nets = nets
+        self.placement = data
+        self.num_cells = num_cells
+        self.num_nets = num_nets
 
     def next(self):
         # Create a neighboring state
-        s_next = State.__new__(State)   
-        s_next.data = self.data[:] 
-        # Modify s_next.data to create a neighbor (swap two cells)
+        s_next = State.__new__(State)
+        moves = 20 * self.num_cells
+        while moves > 0:
+            moves -= 1
+        # TODO: Modify s_next.placement to create a neighbor (swap two cells)
 
         return s_next
 
     def HPWL(self):
-        # HPWL function 
-        return 
+        # TODO: Implement HPWL function
+        return 0
 
 
 def acceptance_probability(HPWL, HPWL_next, T):
@@ -28,31 +32,29 @@ def acceptance_probability(HPWL, HPWL_next, T):
         return random.random() < prob
 
 
-def sim_anneal(initial_state=None, initial_temp=10000.0, cooling_rate=0.995):
+def sim_anneal(initial_state=None, cooling_rate=0.995):
     random.seed(time.time())
 
     s = State(data=initial_state)
     best = s
+    current_HPWL = s.HPWL()
+    best_HPWL = current_HPWL    
+    T = 500*current_HPWL
+    cr = cooling_rate  
+    final_temp=5e5 * (current_HPWL/s.num_cells)
 
-    T = initial_temp   # Initial temperature
-    cr = cooling_rate  # Cooling rate 
-    HPWL = s.HPWL()
-    HPWL_best = HPWL
-
-    while T > 0.1:
+    while T > final_temp:
         s_next = s.next()
-        HPWL_next = s_next.HPWL()
-        if acceptance_probability(HPWL, HPWL_next, T):
+        next_HPWL = s_next.HPWL()
+        if acceptance_probability(current_HPWL, next_HPWL, T):
             s = s_next
-            HPWL = HPWL_next
-
-            if HPWL_next < HPWL_best:
+            current_HPWL = next_HPWL
+            if next_HPWL < best_HPWL:
                 best = s
-                HPWL_best = HPWL_next
-
+                best_HPWL = next_HPWL
         T *= cr
 
-    return HPWL_best, best
+    return best_HPWL, best
 
 
 # Run example
