@@ -4,7 +4,7 @@ from sim_anneal import State, sim_anneal
 COOLING_RATES = [0.85, 0.90, 0.95, 0.98]
 
 def print_grid(state: State):
-    pos_to_cell = {pos: cid for cid, pos in state.placement.items()}
+    pos_to_cell = state.placement.items()
     rows = state.rows
     cols = state.cols
     for y in range(rows):

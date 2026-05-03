@@ -24,7 +24,11 @@ class State:
         s_next.placement = self.placement.copy()
 
         # pick random cell
-        c1 = random.choice(list(s_next.placement.keys()))
+        interior_cells = [
+            c for c, (x, y) in s_next.placement.items()
+            if not (x == 0 or x == self.cols - 1 or y == 0 or y == self.rows - 1)
+        ]
+        c1 = random.choice(interior_cells)
         x1, y1 = s_next.placement[c1]
         t = get_tile_type(x1, y1)
 
@@ -32,12 +36,12 @@ class State:
         pos_to_cell = {pos: cell for cell, pos in s_next.placement.items()}
 
         # find ALL sites of same tile type (occupied + empty)
-        candidates = [
-            (x, y)
-            for x in range(1, self.cols)
-            for y in range(1, self.rows)
-            if (x, y) != (x1, y1) and get_tile_type(x, y) == t
-        ]
+        candidates = []
+        for x in range(1, self.cols + 1):
+            for y in range(1, self.rows + 1):
+                if get_tile_type(x, y) == t:
+                    candidates.append((x, y))
+
         if not candidates:
             return s_next
 
