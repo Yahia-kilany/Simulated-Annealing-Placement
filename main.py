@@ -5,7 +5,7 @@ from Parser import parse_file
 COOLING_RATES = [0.85, 0.90, 0.95, 0.98]
 
 def print_grid(state: State):
-    pos_to_cell = state.placement.items()
+    pos_to_cell = state.placement.values()
     rows = state.rows
     cols = state.cols
     for y in range(rows):
