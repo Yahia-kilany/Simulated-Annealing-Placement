@@ -31,23 +31,20 @@ class State:
         c1 = random.choice(interior_cells)
         x1, y1 = s_next.placement[c1]
         t = get_tile_type(x1, y1)
-
         # build reverse map (position → cell)
         pos_to_cell = {pos: cell for cell, pos in s_next.placement.items()}
 
         # find ALL sites of same tile type (occupied + empty)
         candidates = []
-        for x in range(1, self.cols + 1):
-            for y in range(1, self.rows + 1):
-                if get_tile_type(x, y) == t:
+        for x in range(1, self.cols - 1):
+            for y in range(1, self.rows -1):
+                if (x, y) != (x1, y1) and get_tile_type(x, y) == t:
                     candidates.append((x, y))
-
         if not candidates:
             return s_next
 
         # pick random target site
         new_pos = random.choice(candidates)
-
         # --- CASE 1: empty → move ---
         if new_pos not in pos_to_cell:
             s_next.placement[c1] = new_pos
@@ -92,7 +89,7 @@ def sim_anneal(initial_state=None, cooling_rate=0.995):
     best_HPWL = current_HPWL    
     T = 500*current_HPWL
     cr = cooling_rate  
-    final_temp=5e5 * (current_HPWL/s.num_cells)
+    final_temp=5e-5 * (current_HPWL/s.num_cells)
 
     while T > final_temp:
         s_next = s.next()
