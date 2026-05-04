@@ -1,5 +1,6 @@
 from master_tile import get_tile_type
 from sim_anneal import State, sim_anneal
+from Parser import parse_file
 
 COOLING_RATES = [0.85, 0.90, 0.95, 0.98]
 
@@ -17,9 +18,11 @@ def print_grid(state: State):
                 row.append(".")
         print(" ".join(row))
 
+
 def main():
-    #TODO: CALL THE PARSER TO READ THE INPUT FILE AND INITIALIZE THE STATE
-    initial_state = State(...) #PLACEHOLDER: REPLACE WITH ACTUAL INITIALIZATION
+    filename = "design_1_small.txt"  # change as needed
+    initial_state = parse_file(filename)
+
     for cr in COOLING_RATES:
         print(f"\n{'='*60}")
         print(f"  CR = {cr}")
@@ -28,6 +31,7 @@ def main():
         best_hpwl, best_state = sim_anneal(initial_state, cooling_rate=cr)
         print(f"  Best HPWL: {best_hpwl}\n")
         print_grid(best_state)
+
 
 if __name__ == "__main__":
     main()
