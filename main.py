@@ -22,13 +22,14 @@ def print_grid(state: State):
 def main():
     filename = "design_1_small.txt"  # change as needed
     initial_state = parse_file(filename)
-
+    initial_hpwl = initial_state.HPWL()
     for cr in COOLING_RATES:
         print(f"\n{'='*60}")
         print(f"  CR = {cr}")
         print(f"{'='*60}\n")
 
         best_hpwl, best_state = sim_anneal(initial_state, cooling_rate=cr)
+        print(f"  Initial HPWL: {initial_hpwl}")
         print(f"  Best HPWL: {best_hpwl}\n")
         print_grid(best_state)
 
