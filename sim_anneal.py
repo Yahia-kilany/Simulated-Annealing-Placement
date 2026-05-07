@@ -1,122 +1,157 @@
 import random
 import math
 import time
+from collections import namedtuple
 from master_tile import get_tile_type
+
+MoveProposal = namedtuple('MoveProposal', ['kind', 'c1', 'c2', 'old1', 'old2', 'new1', 'new2'])
 
 class State:
     def __init__(self, placement=None, num_cells=100, num_nets=50,
                  nets={}, rows=10, cols=10):
-        # nets : {net_id: [cell_ids]}
         self.nets = nets
-
-        # placement : {cell_id: (x, y)}
         self.placement = placement
-
         self.num_cells = num_cells
         self.num_nets = num_nets
         self.rows = rows
         self.cols = cols
 
-        # Reverse map: {(x, y): cell_id}
         self.pos_to_cell = {pos: cell for cell, pos in placement.items()}
 
-        # cell to net : {cell: set(net_ids)}
-        self.cell_to_nets = {c: set() for c in placement}
+        self.cell_to_nets = {c: [] for c in placement}
         for net_id, members in nets.items():
             for c in members:
-                self.cell_to_nets[c].add(net_id)
+                self.cell_to_nets[c].append(net_id)
 
-        # placement cells not on the perimeter
         self.interior_cells = [
             c for c, (x, y) in placement.items()
             if 1 <= x <= cols - 2 and 1 <= y <= rows - 2
         ]
 
-        # Tile buckets: {tile_type: [(x, y), ...]}
         self.tile_buckets = {}
         for x in range(1, cols - 1):
             for y in range(1, rows - 1):
                 t = get_tile_type(x, y)
                 self.tile_buckets.setdefault(t, []).append((x, y))
+
         self.net_box = {}
         for net_id, members in nets.items():
-            xs = [placement[c][0] for c in members]
-            ys = [placement[c][1] for c in members]
-            self.net_box[net_id] = (min(xs), max(xs), min(ys), max(ys))
+            xmin = xmax = ymin = ymax = None
+            for c in members:
+                x, y = placement[c]
+                if xmin is None:
+                    xmin = xmax = x
+                    ymin = ymax = y
+                else:
+                    if x < xmin: xmin = x
+                    if x > xmax: xmax = x
+                    if y < ymin: ymin = y
+                    if y > ymax: ymax = y
+            self.net_box[net_id] = (xmin, xmax, ymin, ymax)
 
-        # Total HPWL (kept up to date)
         self._hpwl = sum(
             (bb[1] - bb[0]) + (bb[3] - bb[2])
             for bb in self.net_box.values()
         )
 
-    def _update_hpwl(self, moved_cells):
-        """Recompute bounding boxes only for nets that contain a moved cell."""
-        dirty_nets = set()
-        for c in moved_cells:
-            dirty_nets |= self.cell_to_nets[c]
-
-        for net_id in dirty_nets:
-            old_bb = self.net_box[net_id]
-            self._hpwl -= (old_bb[1] - old_bb[0]) + (old_bb[3] - old_bb[2])
-            members = self.nets[net_id]
-            xs = [self.placement[c][0] for c in members]
-            ys = [self.placement[c][1] for c in members]
-            new_bb = (min(xs), max(xs), min(ys), max(ys))
-            self.net_box[net_id] = new_bb
-            self._hpwl += (new_bb[1] - new_bb[0]) + (new_bb[3] - new_bb[2])
-
     def HPWL(self):
         return self._hpwl
-    def next(self):
-        s = State.__new__(State)
-        s.nets = self.nets
-        s.num_cells = self.num_cells
-        s.num_nets = self.num_nets
-        s.rows = self.rows
-        s.cols = self.cols
-        s.cell_to_nets = self.cell_to_nets
-        s.tile_buckets = self.tile_buckets
-        s.interior_cells = self.interior_cells
-        s.placement = self.placement.copy() 
-        s.pos_to_cell = self.pos_to_cell.copy()
-        s.net_box = self.net_box.copy()
-        s._hpwl = self._hpwl
-        # Randomly select a non-pin cell to move
-        c1 = random.choice(s.interior_cells)
-        x1, y1 = s.placement[c1]
-        t = get_tile_type(x1, y1)
 
-        # Get all positions of the same tile type
-        candidates = s.tile_buckets.get(t, [])
+    def _propose_move(self):
+        # Propose a move selecting an interior cell and moving it to a random valid position.
+        interior = self.interior_cells
+        c1 = interior[int(random.random() * len(interior))]
+        old1 = self.placement[c1]
+        t = get_tile_type(old1[0], old1[1])
+
+        candidates = self.tile_buckets.get(t)
         if not candidates:
-            return s
-        new_pos = random.choice(candidates)
-        if new_pos == (x1, y1):
-            return s
-        if new_pos not in s.pos_to_cell:
-            # Move if empty
-            s.pos_to_cell.pop((x1, y1))
-            s.placement[c1] = new_pos
-            s.pos_to_cell[new_pos] = c1
-            s._update_hpwl([c1])
+            return None
+
+        new1 = candidates[int(random.random() * len(candidates))]
+        if new1 == old1:
+            return None
+
+        c2 = self.pos_to_cell.get(new1)
+        if c2 is None:
+            return MoveProposal(0, c1, None, old1, None, new1, None)
         else:
-            # Swap if occupied
-            c2 = s.pos_to_cell[new_pos]
-            s.placement[c1] = new_pos
-            s.placement[c2] = (x1, y1)
-            s.pos_to_cell[new_pos] = c1
-            s.pos_to_cell[(x1, y1)] = c2
-            s._update_hpwl([c1, c2])
+            return MoveProposal(1, c1, c2, old1, self.placement[c2], new1, old1)
 
-        return s
+    def delta_hpwl(self, prop):
+        # Calculate the change in HPWL of the proposed move
+        placement = self.placement
+        net_box   = self.net_box
+        c1, new1  = prop.c1, prop.new1
 
+        if prop.kind == 0:  # move
+            dirty = dict.fromkeys(self.cell_to_nets[c1])
 
-def acceptance_probability(current, nxt, T):
-    if nxt < current:
-        return True
-    return random.random() < math.exp(-(nxt - current) / T)
+            c2 = new2 = None
+            ox1, oy1 = prop.old1
+            nx1, ny1 = new1
+        else:               # swap
+            c2, new2  = prop.c2, prop.new2
+            dirty = dict.fromkeys(self.cell_to_nets[c1] + self.cell_to_nets[c2])
+            ox1, oy1 = prop.old1
+            nx1, ny1 = new1
+            ox2, oy2 = prop.old2
+            nx2, ny2 = new2
 
+        delta     = 0.0
+        new_boxes = {}
+
+        for net_id in dirty:
+            bb = net_box[net_id]
+            delta -= (bb[1] - bb[0]) + (bb[3] - bb[2])
+
+            xmin = xmax = ymin = ymax = None
+            for c in self.nets[net_id]:
+                if c == c1:
+                    x, y = nx1, ny1
+                elif c == c2:
+                    x, y = nx2, ny2
+                else:
+                    x, y = placement[c]
+
+                if xmin is None:
+                    xmin = xmax = x
+                    ymin = ymax = y
+                else:
+                    if x < xmin: xmin = x
+                    if x > xmax: xmax = x
+                    if y < ymin: ymin = y
+                    if y > ymax: ymax = y
+
+            new_boxes[net_id] = (xmin, xmax, ymin, ymax)
+            delta += (xmax - xmin) + (ymax - ymin)
+
+        return delta, new_boxes
+
+    def apply_move(self, prop, new_boxes, delta):
+        # Update the state to the proposed move
+        placement   = self.placement
+        pos_to_cell = self.pos_to_cell
+        net_box     = self.net_box
+
+        #update placement for c1
+        placement[prop.c1]   = prop.new1
+        pos_to_cell[prop.new1] = prop.c1
+        del pos_to_cell[prop.old1]
+
+        #update placement for c2 if swap
+        if prop.kind == 1: 
+            placement[prop.c2]   = prop.new2
+            pos_to_cell[prop.new2] = prop.c2
+
+        # Update HPWL
+        hpwl = self._hpwl
+        for net_id, new_bb in new_boxes.items():
+            old_bb = net_box[net_id]
+            hpwl -= (old_bb[1] - old_bb[0]) + (old_bb[3] - old_bb[2])
+            hpwl += (new_bb[1] - new_bb[0]) + (new_bb[3] - new_bb[2])
+            net_box[net_id] = new_bb
+        self._hpwl = hpwl
 
 def sim_anneal(initial_state=None, cooling_rate=0.995):
     random.seed(time.time())
@@ -124,26 +159,39 @@ def sim_anneal(initial_state=None, cooling_rate=0.995):
         raise ValueError("Initial state must be provided.")
 
     s = initial_state
-    best = s
-    current_HPWL = s.HPWL()
-    best_HPWL = current_HPWL
-    T = 500 * current_HPWL
-    final_temp = 5e-5 * (current_HPWL / s.num_nets)
-    print(f"Initial T: {T:.2f}  Final T: {final_temp:.6f}")
+    current_hpwl = s.HPWL()
+    best_hpwl    = current_hpwl
+    best_placement = s.placement.copy()
 
-    iterations = 0
-    while T > final_temp:
-        iterations += 1
-        for _ in range(20 * s.num_cells):
-            s_next = s.next()
-            next_HPWL = s_next.HPWL()
-            if acceptance_probability(current_HPWL, next_HPWL, T):
-                s = s_next
-                current_HPWL = next_HPWL
-                if next_HPWL < best_HPWL:
-                    best = s
-                    best_HPWL = next_HPWL
+    T       = 500.0 * current_hpwl
+    T_final = 5e-5 * current_hpwl / s.num_nets
+    print(f"Initial T: {T:.2f}  Final T: {T_final:.6f}")
+
+    _random = random.random
+    _exp    = math.exp
+
+    iterations  = 0
+    moves_per_T = 20 * s.num_cells
+
+    while T > T_final:
+        for _ in range(moves_per_T):
+            prop = s._propose_move()
+            if prop is None:
+                continue
+
+            d, new_boxes = s.delta_hpwl(prop)
+
+            if d < 0 or _random() < _exp(-d / T):
+                s.apply_move(prop, new_boxes, d)
+                current_hpwl += d
+                if current_hpwl < best_hpwl:
+                    best_hpwl = current_hpwl
+                    best_placement = s.placement.copy()
+
         T *= cooling_rate
+        iterations += 1
+        print(f"Iter {iterations:4d}  T: {T:.4f}  "
+              f"Current HPWL: {current_hpwl:.1f}  Best HPWL: {best_hpwl:.1f}")
 
     print(f"Iterations: {iterations}")
-    return best_HPWL, best
+    return best_hpwl, best_placement

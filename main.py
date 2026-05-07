@@ -5,10 +5,10 @@ from Parser import parse_file
 
 COOLING_RATES = [0.85, 0.90, 0.95, 0.98]
 
-def print_grid(state: State):
-    pos_to_cell = state.pos_to_cell
-    rows = state.rows
-    cols = state.cols
+def print_grid(placement: dict):
+    pos_to_cell = {v: k for k, v in placement.items()}
+    rows = max(pos_to_cell.keys(), key=lambda x: x[1])[1] + 1
+    cols = max(pos_to_cell.keys(), key=lambda x: x[0])[0] + 1
     for y in range(rows):
         row = []
         for x in range(cols):
@@ -55,10 +55,10 @@ def main():
         print(f"  CR = {cr}")
         print(f"{'='*60}\n")
 
-        best_hpwl, best_state = sim_anneal(initial_state, cooling_rate=cr)
+        best_hpwl, best_placement = sim_anneal(initial_state, cooling_rate=cr)
         print(f"  Initial HPWL : {initial_hpwl}")
         print(f"  Best HPWL    : {best_hpwl}\n")
-        print_grid(best_state)
+        print_grid(best_placement)
 
 
 if __name__ == "__main__":
