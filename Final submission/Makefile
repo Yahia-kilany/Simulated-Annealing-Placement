@@ -1,7 +1,7 @@
 CXX = g++
 
 # Compiler flags
-CXXFLAGS = -Wall -g
+CXXFLAGS = -O3 -Wall -std=c++17
 
 # Target executable
 TARGET = placer
