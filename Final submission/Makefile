@@ -7,7 +7,7 @@ CXXFLAGS = -O3 -Wall -std=c++17
 TARGET = placer
 
 # Source files
-SRCS = main-3.cpp \
+SRCS = main.cpp \
        MasterTile.cpp \
        State.cpp \
        Parser.cpp \
